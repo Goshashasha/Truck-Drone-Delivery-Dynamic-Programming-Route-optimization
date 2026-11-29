@@ -1,168 +1,241 @@
-# Эксперимент доставки: грузовик и дрон
+﻿# Optimizing Truck-and-Drone Delivery
 
-Программа реализует 50 случайных наборов по 12 клиентов на одной карте и четыре сценария: только грузовик, собственная точная DP, та же DP с быстрым запуском/приёмом и независимая эвристика Murray–Chu (2015). Клиенты находятся внутри зданий OSM; грузовик использует реальные дороги в обоих направлениях.
+This project investigates when a drone can reduce urban parcel delivery time. It compares a truck-only route, a custom exact dynamic programming model, and an implementation of the Murray–Chu heuristic on identical customer sets. A separate sensitivity experiment measures the effect of drone launch and recovery times.
 
-## Запуск в Windows / PowerShell
+## Contents
 
-Локальное окружение `.venv` уже создано. Из папки проекта:
+- [The delivery problem](#problem)
+- [The paper's approach and the FSTSP model](#article)
+- [The custom model and its equations](#dp)
+- [Route comparisons from experiment_03](#examples)
+- [How the program works](#code)
+- [Running the project and reading outputs](#run)
 
-```powershell
-.\.venv\Scripts\python.exe -m delivery run --config config.json
-```
+<a id="problem"></a>
+## 1. The delivery problem
 
-При первом запуске нужны интернет и доступный публичный сервер Overpass. Повторная загрузка использует кеш. Настройки центра в поставленном конфиге — **пример для Хельсинки**, а не выбранный вами окончательный участок. Сначала измените `map.center_lat`, `map.center_lon` и `map.size_m`, если нужен другой участок.
+A truck must deliver parcels to customers and return to its depot. Road detours can make some addresses expensive to visit. A drone can fly directly to such a customer while the truck serves other customers, then meet the truck farther along its route.
 
-Если Overpass недоступен, программа пробует официальный OSM map API (для небольших областей). Для автономной работы сохраните XML-экспорт `.osm` или Overpass JSON с дорогами и зданиями нужного участка и укажите его путь в `map.osm_file`. Файл должен покрывать квадрат генерации и дорожный буфер. Подмена реальной карты синтетической при сетевой ошибке не выполняется.
+Flight speed alone does not guarantee a benefit. Launch and recovery take time, either vehicle may have to wait, and drone endurance is limited. The problem therefore requires joint decisions about visit order, customer assignment, and launch and rendezvous locations. The objective is to minimize the completion time of all deliveries and the return to the depot.
 
-Если окружение надо создать заново:
+The project uses real OpenStreetMap roads and buildings. The road graph is made bidirectional, ignoring one-way restrictions. This is an experimental simplification; the computed routes are not turn-by-turn navigation instructions.
+
+<a id="article"></a>
+## 2. The paper's approach and the FSTSP model
+
+The project builds on C. C. Murray and A. G. Chu, *The Flying Sidekick Traveling Salesman Problem: Optimization of Drone-Assisted Parcel Delivery* (2015). The [local paper](The%20Flying%20Sidekick%20Traveling%20Salesman%20Problem%20Optimization%20of%20Drone-Assisted%20Parcel%20Delivery.pdf) presents the FSTSP formulation and an approximate solution procedure. This project studies FSTSP with one truck and one accompanying drone.
+
+Each customer is served exactly once by one vehicle. The drone carries one parcel per sortie; the truck may serve several customers during that flight. A sortie has three nodes: launch, drone customer, and rendezvous. Another sortie can start after recovery. In the paper's approach, recovery at the final depot is also allowed.
+
+### Overview of the MILP equations
+
+The paper formulates a mixed-integer linear program. Let $C$ be the customers, with $0$ and $n+1$ representing departure and return at the same physical depot. Binary variables $x_{ik}$ select truck arcs, and $y_{ijk}$ select drone sorties. Variables $t_i,t'_i$ describe timing; $u_i,p_{ik}$ describe visit order.
+
+| Equation group | Purpose |
+|---|---|
+| Objective $\min t_{n+1}$ | Minimize route completion time |
+| $\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1$, $j\in C$ | Serve each customer exactly once; sums range over eligible arcs and sorties |
+| Departure, return, and flow conservation | Form a truck route from the departure depot to the return depot |
+| Order constraints on $u_i,p_{ik}$ | Eliminate disconnected subtours and order launches and recoveries |
+| Links between $x$ and $y$ | Allow launches and recoveries only where the truck is present |
+| Timing constraints with a sufficiently large $M$ | Activate travel and synchronization constraints for selected arcs and sorties |
+| Drone endurance | Bound sortie duration, including waiting |
+| Nonoverlapping sorties | Prevent the single drone from executing simultaneous assignments |
+
+This is a structural overview rather than a complete executable MILP. The [equation notes](FSTSP_article_model_en_ch.md) include a detailed transcription and explain that it has not yet been fully verified. The program **does not solve the paper's MILP**.
+
+### Implemented paper heuristic
+
+The `article` scenario implements the route-and-reassign heuristic from Section 3.3, Algorithms 1–5. It starts with a truck TSP route, evaluates customer removals and relocations, including drone assignments, and selects the best positive improvement. Subroutes are updated, and boundaries of active sorties are fixed. The procedure stops when no improvement remains or the iteration limit is reached.
+
+The initial TSP is solved exactly in this project. Every proposed modification is also checked against the complete physical timeline, feasibility conditions, and actual time improvement. The result is a feasibility-checked adaptation of the heuristic, without a proof of FSTSP optimality. [Implementation correspondence and adaptations](ARTICLE_IMPLEMENTATION.md) are documented separately.
+
+The physical duration of a joint segment is
+
+$$B=s_L+\max(T_{truck},T_{flight})+s_R.$$
+
+The maximum accounts for waiting by the earlier arrival. In the paper implementation, endurance is checked as $\max(T_{truck},T_{flight})+s_R\le e$; launch preparation is excluded from endurance.
+
+<a id="dp"></a>
+## 3. The custom model and its equations
+
+The custom simplified model was developed to select joint delivery actions exactly on small instances and investigate the impact of drone handling time. DP considers feasible partitions into delivery segments and optimizes their continuation, rather than relying on a sequence of local improvements. Its result is optimal **under its own assumptions**.
+
+### Shared inputs and the truck-only model
+
+Let $C=\{1,\ldots,n\}$, with depot $0$, road access point $a_i$, and customer location $b_j$ inside a building. The implementation uses metres and seconds, converting speeds from km/h to m/s:
+
+$$t^T_{ik}=d_G(a_i,a_k)/v_T,\qquad
+ t^{out}_{ij}=\|a_i-b_j\|/v_D,\qquad
+ t^{in}_{jk}=\|b_j-a_k\|/v_D.$$
+
+Truck travel follows shortest paths in the road graph. Drone travel follows straight lines from the launch access point to the customer, then to the rendezvous access point. Additional customer service time is assumed to be zero.
+
+The `truck_only` baseline solves the traveling salesman problem exactly. Let $H_i(A,k)$ be the shortest travel time from $i$, visiting all customers in $A$ and ending at $k\in A$:
+
+$$H_i(\{k\},k)=t^T_{ik},$$
+$$H_i(A,k)=\min_{q\in A\setminus\{k\}}\big[H_i(A\setminus\{k\},q)+t^T_{qk}\big],$$
+$$T_{truck}=\min_{k\in C}\big[H_0(C,k)+t^T_{k0}\big].$$
+
+The first two equations are the Held–Karp subset recurrence. The last closes the tour by returning to the depot. The joint delivery DP reuses these path tables.
+
+### Joint delivery equations
+
+Let $S$ be the served customers, $U=C\setminus S$ the remaining customers, and $i$ the current shared position of the truck and drone. The best truck path through customers $\Lambda$, ending at customer $k$, is
+
+$$P(i,\Lambda,k)=H_i(\Lambda\cup\{k\},k),\qquad P(i,\varnothing,k)=t^T_{ik}.$$
+
+For a sortie serving $j$ and meeting the truck at another customer $k$:
+
+$$f_{ijk}=t^{out}_{ij}+t^{in}_{jk},\qquad
+h_{ij\Lambda k}=\max\{P(i,\Lambda,k),f_{ijk}\},$$
+$$h_{ij\Lambda k}\le e,\qquad
+B_{ij\Lambda k}=s_L+h_{ij\Lambda k}+s_R.$$
+
+Here $f$ is flight time, $h$ is time until rendezvous including waiting, and $B$ is the complete joint action duration. In the custom model, endurance bounds $h$, excluding launch and recovery.
+
+A drone segment is considered only if it produces a positive saving:
+
+$$P(i,\Lambda\cup\{j\},k)-B_{ij\Lambda k}>0.$$
+
+Both alternatives have the same served customers and endpoints. This filter preserves optimality within this model: an unprofitable joint segment can be replaced with truck-only service.
+
+Let $\Omega(S,i)$ contain the feasible triples $(j,\Lambda,k)$, where $j,k\in U$, $j\ne k$, and $\Lambda\subseteq U\setminus\{j,k\}$. The minimum remaining completion time satisfies
+
+$$F(S;i)=\min\left\{
+\min_{k\in U}\left[t^T_{ik}+F(S\cup\{k\};k)\right],
+\min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\{j,k\}\cup\Lambda;k)\right]
+\right\}.$$
+
+The first alternative serves a customer by truck while carrying the drone. The second serves $j$ by drone and $\Lambda$ and $k$ by truck in parallel. The terminal condition and final answer are
+
+$$F(C;i)=t^T_{i0},\qquad T=F(\varnothing;0).$$
+
+The [custom model notes](Simple_truck_drone_dp_model_en_ch.md) provide further equation explanations.
+
+### Scope of the comparison
+
+The custom DP allows rendezvous only at a previously unserved truck customer and prohibits drone recovery at the depot. The last customer is therefore served by truck. The paper implementation allows recovery at the final depot and includes recovery time in its endurance constraint. All experimental customers are considered drone-eligible; parcel mass and energy consumption are not modeled separately.
+
+Differences in results therefore reflect both the search procedure and the feasible solution sets. A DP status of `optimal` does not establish optimality for the original FSTSP. Subset enumeration grows exponentially, so the implementation targets small instances.
+
+<a id="examples"></a>
+## 4. Route comparisons from experiment_03
+
+The saved [experiment](results/experiment_03) contains 50 sets of 12 customers and 200 feasible solutions. The study area is a 2 × 2 km square in central Helsinki, with a 750 m road buffer and seed 42. Truck and drone speeds are 30 and 50 km/h; drone endurance is 1800 s. Standard launch and recovery each take 60 s; in `simple_dp_fast`, each takes 1 s. All scenarios share the same input data for each instance.
+
+### Overall results
+
+| Scenario | Mean completion time, min | Median, min |
+|---|---:|---:|
+| Truck only | 18.163 | 17.934 |
+| Custom DP, 60 + 60 s | 17.388 | 17.107 |
+| Custom DP, 1 + 1 s | 10.838 | 10.980 |
+| Paper heuristic, 60 + 60 s | 17.695 | 17.405 |
+
+Source: [summary.json](results/experiment_03/summary.json). The mean paired saving from faster handling in DP is 393.01 s. This measures parameter sensitivity, not algorithm performance under identical conditions.
+
+![Distribution of delivery completion times](results/experiment_03/plots/delivery_time.png)
+
+### Reading the route comparisons
+
+The three cases below have the largest `article − simple_dp` gaps among all 50 instances. IDs match the zero-based `instance_id` in the data. Times are in seconds; parentheses give the number of drone customers.
+
+| Instance | Truck only | DP | Fast DP | Paper heuristic | Paper − DP |
+|---|---:|---:|---:|---:|---:|
+| 26 | 1285.20 (0) | 1079.36 (3) | 725.36 (3) | 1225.13 (2) | 145.77 |
+| 31 | 1036.99 (0) | 946.60 (2) | 650.71 (5) | 1036.99 (0) | 90.39 |
+| 8 | 1103.76 (0) | 1020.72 (2) | 658.77 (4) | 1103.76 (0) | 83.04 |
+
+Source: [results.csv](results/experiment_03/results.csv). Full routes and timelines are available in [solutions](results/experiment_03/solutions).
+
+Each comparison uses the same geography and customer labels across its four panels: **top left: truck only; top right: standard DP; bottom left: fast DP; bottom right: paper heuristic**. Blue solid lines follow truck road paths; green dashed lines show drone sorties; the yellow star marks the depot, and red squares mark customers. A drone sortie connects a truck launch point, its assigned customer, and a later truck rendezvous point. The panels show final routes, not intermediate iterations of the algorithms. Map titles use one-based numbering: Instance 027, 032, and 009 correspond to data IDs 26, 31, and 8.
+
+### Instance 26: optimizing several joint segments
+
+![Four route plans for instance 26](docs/images/experiment_03/026_comparison.png)
+
+Standard DP saves 16.02% relative to truck-only delivery; the heuristic saves 4.67%. In the [DP solution](results/experiment_03/solutions/026_simple_dp.json), the truck performs these joint segments:
+
+| Step | Truck path | Parallel drone sortie |
+|---|---|---|
+| 1 | `0 → 3 → 11 → 5` | `0 → 4 → 5` |
+| 2 | `5 → 12` | `5 → 9 → 12` |
+| 3 | `12 → 10 → 7 → 8 → 6 → 2` | `12 → 1 → 2` |
+| 4 | `2 → 0` | Drone carried on truck |
+
+For example, during the first sortie, the truck serves customers 3 and 11 before meeting the drone at 5. The three sorties illustrate why the drone assignment and the truck's customer subset must be chosen together. Compare the two right-hand panels to see the different assignments selected by DP and the heuristic.
+
+Full-size maps: [truck](docs/images/experiment_03/026_truck_only.png), [DP](docs/images/experiment_03/026_simple_dp.png), [fast DP](docs/images/experiment_03/026_simple_dp_fast.png), [heuristic](docs/images/experiment_03/026_article.png).
+
+### Instance 31: the local heuristic finds no improvement
+
+![Four route plans for instance 31](docs/images/experiment_03/031_comparison.png)
+
+The [paper heuristic](results/experiment_03/solutions/031_article.json) retains the initial TSP completion time without drone sorties. [Standard DP](results/experiment_03/solutions/031_simple_dp.json) finds two sorties and saves 8.72%. With fast handling, the optimal number of sorties increases to five, saving 37.25% relative to truck-only delivery. The bottom-left panel shows how changing handling time changes the delivery plan itself, rather than merely shortening a fixed schedule.
+
+Full-size maps: [truck](docs/images/experiment_03/031_truck_only.png), [DP](docs/images/experiment_03/031_simple_dp.png), [fast DP](docs/images/experiment_03/031_simple_dp_fast.png), [heuristic](docs/images/experiment_03/031_article.png).
+
+### Instance 8: handling costs limit drone use
+
+![Four route plans for instance 8](docs/images/experiment_03/008_comparison.png)
+
+The heuristic again retains the initial truck-only route. Standard DP saves 7.52%, while fast DP saves 40.32%; drone customers increase from two to four. Compare the upper-right and lower-left panels: reducing handling costs makes additional joint actions worthwhile. These cases illustrate limitations of local search on the saved data, without proving DP superior for every FSTSP formulation.
+
+Full-size maps: [truck](docs/images/experiment_03/008_truck_only.png), [DP](docs/images/experiment_03/008_simple_dp.png), [fast DP](docs/images/experiment_03/008_simple_dp_fast.png), [heuristic](docs/images/experiment_03/008_article.png).
+
+The additional documentation maps are rendered from saved solutions, without rerunning optimization or changing experimental inputs. Reproduce them with `python tools/render_readme_routes.py` from the project root. The original [route folder](results/experiment_03/routes) contains the first five instances; its one-based folder `instance_001` corresponds to `instance_id=0`.
+
+<a id="code"></a>
+## 5. How the program works
+
+1. **Configuration.** [config.json](config.json) defines geography, instance counts, seed, vehicles, handling times, and plot styling. [delivery/config.py](delivery/config.py) loads and validates these parameters.
+2. **Geography.** [delivery/geo.py](delivery/geo.py) loads OSM from the network, cache, or a local file; projects coordinates into metres; builds the bidirectional road graph; and samples customers inside buildings. Customer and road access coordinates are stored separately. Truck and drone travel-time matrices are then constructed.
+3. **Saved inputs.** [delivery/experiment.py](delivery/experiment.py) saves the map, instances, effective configuration, and a manifest containing a configuration fingerprint. These preserve identical input data and prevent incompatible experiments from being mixed.
+4. **Exact solvers.** In [delivery/solvers/simple_dp.py](delivery/solvers/simple_dp.py), `RouteTable` computes Held–Karp tables and the baseline TSP. `StudentDP` precomputes joint segment costs and solves the recurrence. Sets use bit masks, and Numba compiles the computational loops. Both handling scenarios reuse shared tables but optimize their solutions separately. Backtracking reconstructs truck paths and drone assignments.
+5. **Heuristic.** [delivery/solvers/article.py](delivery/solvers/article.py) independently implements the paper's route-and-reassign procedure from the same initial TSP. It returns `heuristic`, or `iteration_limit` when the configured cap is reached.
+6. **Validation.** [delivery/validation.py](delivery/validation.py) independently replays the timeline and checks customer service, segment consistency, and drone endurance. Saved solutions are also rechecked when resuming.
+7. **Reporting.** [delivery/plots.py](delivery/plots.py) creates route maps and box plots. The experiment writes individual solution JSON files, aggregate results, and summary statistics. JIT warm-up is excluded from solver runtime; shared preprocessing is recorded separately as `shared_preprocessing_s`.
+
+Reported percentage savings are
+
+$$100\,(T_{truck}-T_{scenario})/T_{truck}.$$
+
+Positive values mean less delivery time. Solver runtime and delivery completion time are different quantities; computational comparisons should also account for preprocessing.
+
+<a id="run"></a>
+## 6. Running the project and reading outputs
+
+From the project root in PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-В средах с переменной `PIP_NO_INDEX=1` для установки из PyPI понадобится разрешить индекс:
-
-```powershell
-$env:PIP_NO_INDEX = '0'
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt --index-url https://pypi.org/simple
-```
-
-## Поэтапная работа
-
-1. `delivery/config.py`, `config.json` — параметры и проверка единиц.
-2. `delivery/geo.py` — OSM, здания, метрическая проекция, двунаправленный дорожный граф, 50 сохраняемых генераций и матрицы времени.
-3. `delivery/solvers/simple_dp.py` — точный TSP и собственная DP. Дорожные пути по подмножествам рассчитаны Held–Karp; дорогие таблицы переиспользуются в двух вариантах DP. Выбор обслуживающего транспорта восстанавливается из решения.
-4. `delivery/solvers/article.py` — отдельная реализация схемы алгоритмов 1–5 из раздела 3.3 статьи. Соответствие источнику и адаптации перечислены в [ARTICLE_IMPLEMENTATION.md](ARTICLE_IMPLEMENTATION.md).
-5. `delivery/validation.py` — независимый пересчёт временной шкалы и допустимости каждого решения.
-6. `delivery/experiment.py`, `delivery/plots.py` — 200 расчётов, сохранение всех решений и 20 карт первых пяти наборов, парные проценты и box plot.
-
-Подготовить и сохранить карту/клиентов без запуска решателей:
-
-```powershell
 .\.venv\Scripts\python.exe -m delivery prepare --config config.json
+.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/new_experiment
 ```
 
-Затем выполнить эксперимент и продолжать прерванный расчёт:
+`prepare` only prepares inputs in the configured output folder. `run` can also prepare inputs itself. To continue an interrupted experiment, use the same output folder with `--resume`. Use a new folder when changing physical parameters.
 
 ```powershell
-.\.venv\Scripts\python.exe -m delivery run --config config.json
-.\.venv\Scripts\python.exe -m delivery run --config config.json --resume
-```
-
-Сохранённые решения при `--resume` повторно проверяются. Изменение параметров требует новой папки результатов, чтобы разные эксперименты не смешивались:
-
-```powershell
-.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/experiment_02
-```
-
-Проверка без интернета, **на явно помеченной синтетической карте**:
-
-```powershell
+.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/new_experiment --resume
 .\.venv\Scripts\python.exe -m delivery demo
-.\.venv\Scripts\python.exe -m delivery demo --runs 50 --output results/my_demo_50
+.\.venv\Scripts\python.exe -m delivery plot --output results/experiment_03
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe tools/render_readme_routes.py
 ```
 
-Демо по умолчанию содержит три набора по 12 клиентов. Оно проверяет программу, но не даёт научных результатов для выбранного участка города. Набор `results/validation_50` — уже выполненная проверка 50 × 12, содержит 200 решений, 200 карт и два графика.
+An initial OSM download requires network access; alternatively, set `map.osm_file` to a local map file. `demo` uses an explicitly synthetic map to check the program. `plot` recreates experiment plots from saved data. Documentation comparison images are generated separately by `tools/render_readme_routes.py`.
 
-## Конфигурация
+| Output file or directory | Contents |
+|---|---|
+| `effective_config.json`, `manifest.json` | Actual settings and data provenance |
+| `map.json`, `instances/` | Map and reproducible customer sets |
+| `solutions/` | Routes, drone assignments, statuses, and timelines |
+| `results.csv`, `results.json` | Completion times, savings, and computational costs |
+| `summary.json` | Means, medians, quartiles, and sensitivity |
+| `routes/`, `plots/` | Route maps and aggregate plots |
+| `run_status.json`, `plot_errors.json` | Run completeness and plotting errors |
 
-Все изменяемые параметры эксперимента и оформления собраны в [config.json](config.json). Единицы: метры, секунды, скорости в км/ч. Изменение `fast_launch_s`/`fast_recovery_s` не требует менять код.
+The saved `experiment_03` results use their own `effective_config.json`; the project's current configuration may differ.
 
-| Раздел / поле                                               | Назначение                                                                                                                                                                              |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `map.center_lat`, `center_lon`                                    | Центр карты и физический склад                                                                                                                                          |
-| `map.size_m`                                                        | Сторона квадрата, внутри которого выбираются здания                                                                                                  |
-| `map.road_buffer_m`                                                 | Дополнительная область дорог для объездов                                                                                                                    |
-| `map.max_access_distance_m`                                         | Максимальная принятая удалённость здания от дорожной сети                                                                                      |
-| `map.cache_dir`                                                     | Кеш исходных данных OSM                                                                                                                                                          |
-| `map.osm_file`                                                      | `null` для сети; путь к локальному `.osm` XML или Overpass JSON для автономной загрузки                                                         |
-| `map.osm_api_url`                                                   | Резервный официальный OSM map API для небольших областей; `null` отключает                                                                     |
-| `map.overpass_urls`                                                 | Публичные зеркала, проверяемые по очереди                                                                                                                     |
-| `map.http_method`                                                   | GET или POST для Overpass                                                                                                                                                                   |
-| `map.user_agent`                                                    | Идентификатор программы для публичного сервера                                                                                                          |
-| `map.connect_timeout_s`, `request_timeout_s`, `query_timeout_s` | Сетевые таймауты и лимит запроса Overpass                                                                                                                             |
-| `experiment.n_runs`, `n_customers`, `seed`                      | Число генераций, клиентов, воспроизводимый seed                                                                                                              |
-| `experiment.output_dir`                                             | Общая папка результатов                                                                                                                                                      |
-| `experiment.route_maps`                                             | `first`: карты первых N наборов (по умолчанию); `all`: все карты; `none`: без карт                                                              |
-| `experiment.route_map_limit`                                        | N для режима `first`, по умолчанию 5: всего 20 карт при 50 × 4 решениях                                                                                |
-| `vehicles.truck_speed_kmh`, `drone_speed_kmh`, `endurance_s`    | Скорости и ресурс дрона; значения по умолчанию — допущения                                                                                       |
-| `handling.launch_s`, `recovery_s`                                 | Обычные операции, по 60 секунд                                                                                                                                             |
-| `handling.fast_launch_s`, `fast_recovery_s`                       | Быстрые операции, сейчас по **1 секунде**; для полного исключения времени задайте **0 и 0**                          |
-| `article.max_iterations`                                            | Ограничение итераций эвристики; достижение фиксируется отдельным статусом                                                       |
-| `depot`                                                             | `null`: склад в центре карты; если задать `[широта, долгота]`, они должны совпасть с центром согласно заданию |
-| `plots.routes_dir`                                                  | Отдельная папка маршрутов, по умолчанию `routes` внутри результатов                                                                          |
-| `plots.format`, `dpi`, `figure_width`, `figure_height`        | PNG / SVG / PDF, разрешение и размер рисунков                                                                                                                            |
-| `plots.truck_*`                                                     | Синяя сплошная линия, её толщина                                                                                                                                       |
-| `plots.drone_*`                                                     | Зелёный пунктир, его толщина                                                                                                                                              |
-| `plots.depot_*`                                                     | Большая жёлтая звезда, её размер                                                                                                                                       |
-| `plots.customer_*`                                                  | Красные квадраты, их размер                                                                                                                                                |
-| `plots.road_*`, `building_color`, `access_color`                | Фон дорог, зданий и соединений с точками доступа                                                                                                          |
-| `plots.show_customer_labels`, `show_access_connectors`            | Номера клиентов и обозначения доступа к дороге                                                                                                            |
-
-Здания выбираются равновероятно без повторений, по одной точке равномерно по площади здания, с исключением внутренних дворов. Пригодность здания проверяется заранее: репрезентативная точка плюс диагональ ограничивающего прямоугольника должны укладываться в порог доступа к связной дороге. Это консервативный фильтр; крупные/удалённые здания могут исключаться. При нехватке 12 пригодных зданий программа выдаёт ошибку, не размещает клиентов произвольно.
-
-Склад-звезда находится точно в центре при `depot: null`. Грузовик начинает в проекции склада на ближайшую дорогу. Тонкий серый пунктир показывает это соединение и соединения клиентов с дорогой. Оно не считается дорогой для грузовика. Передача посылки в точке доступа имеет нулевое дополнительное время; путь курьера от дороги внутрь здания не моделируется. Дрон летит к исходной точке клиента в здании. Это геометрическая абстракция, не проверка физической доступности посадки.
-
-## Что сохраняется
-
-```text
-results/osm/
-  effective_config.json       фактически использованные параметры
-  manifest.json               источник, хеш карты, версии пакетов, seed
-  map.json                    дороги и здания для автономного воспроизведения
-  instances/000.json ...      50 неизменных входных наборов
-  solutions/000_*.json ...    время, шаги, назначения и временная шкала
-  results.csv                200 строк: время, парные проценты, статусы
-  results.json               те же результаты в JSON
-  summary.json               средние, медианы, квартильные оценки, чувствительность
-  run_status.json             полнота выполнения и число ошибок
-  plot_errors.json            ошибки экспорта карт, если возникли
-  routes/
-    instance_001/
-      truck_only.png
-      simple_dp.png
-      simple_dp_fast.png
-      article.png
-    ... instance_005/
-  plots/
-    delivery_time.png
-    percentage_change.png
-```
-
-Для первых пяти наборов сохраняются четыре карты с одним расположением клиентов, всего 20 изображений. Решения сохраняются для всех 50 наборов и четырёх сценариев — 200 решений; оба box plot используют все 50 наблюдений на сценарий. Грузовик — синяя сплошная, дрон — зелёный пунктир, склад — большая жёлтая звезда, клиенты — красные квадраты. Номер на рисунке соответствует ID в JSON. Если алгоритм не выбрал дрон, зелёных линий на этой карте не будет.
-
-Перерисовать результаты без повторных расчётов, в том числе после изменения оформления в `config.json`:
-
-```powershell
-.\.venv\Scripts\python.exe -m delivery plot --output results/osm --config config.json
-```
-
-Команда `plot --config` берёт из указанного файла раздел `plots` и настройки количества карт `experiment.route_maps` / `route_map_limit`. Физические параметры остаются сохранёнными. Устаревшие изображения наборов за пределами лимита удаляются; решения остаются. Проценты в CSV/JSON пересчитываются из абсолютного времени, поэтому повторный вызов не меняет знак повторно.
-
-## Время, проценты и ограничения сравнения
-
-Время доставки включает путь, параллельную работу, ожидание, запуск и приём; исключает скачивание, вычисления Python и рисование. Один совместный участок занимает `launch + max(truck, drone) + recovery`. Поле `solver_runtime_s` — время вычисления, а не доставки. Общая предобработка таблиц и первоначальная JIT-компиляция учитываются отдельно; общий столбец предобработки нельзя суммировать по четырём сценариям как независимые расходы.
-
-Процент сокращения времени вычисляется для каждой пары на одном наборе: `100 * (T_truck_only - T_scenario) / T_truck_only`. Например, 80 минут вместо 100 дают 20% сокращения времени. Положительное значение означает ускорение, ноль — отсутствие выигрыша, отрицательное — замедление (оно не скрывается через модуль). Столбец `percentage_change` в CSV/JSON использует эту же формулу. В первом box plot четыре группы времени в минутах, во втором — три группы сокращения времени в процентах и нулевая линия. Оба графика используют все 50 наборов. При ошибках показывается фактическое число значений; статусы не исчезают из таблицы.
-
-DP точна **в рамках собственной упрощённой модели**, не для всех правил исходной статьи. В частности, в ней нет приёма дрона на складе; время ожидания расходует ресурс, а операции запуска/приёма в ограничение ресурса не входят. В статье принят также учёт приёма в ограничении ресурса, допускается завершающий возврат дрона на склад. Все посылки по умолчанию пригодны для дрона; реальные массы и энергетика неизвестны. Различия перечислены в `ARTICLE_IMPLEMENTATION.md`. Физические скорости постоянны, пробок и правил поворота нет. Карта ограничена загруженным буфером: если маршрут упирается в границу, увеличьте его.
-
-## Проверки
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m tools.verify_results results/osm
-```
-
-Все 17 тестов проходят: TSP против полного перебора, DP против независимой буквальной рекурсии, ожидание и ресурс дрона, возврат на склад в методе статьи, недопустимые для дрона посылки, двунаправленность дорог, разбиение одной дороги несколькими точками доступа, выбор точек вне отверстий зданий, импорт OSM XML, воспроизводимость, ограничение карт первыми пятью наборами и повторяемый расчёт процентов сокращения времени.
-
-Пакет `results/validation_50` использует синтетическую карту. Дополнительно выполнен реальный пакет `results/osm`: 50 наборов по 12 клиентов, 200 допустимых решений и два box plot на карте Хельсинки вокруг `(60.1699, 24.9384)`; после изменения настройки оставлены 20 карт первых пяти наборов. Число зданий в области — 1587, после консервативного фильтра доступа — 1545. Средние времена при параметрах поставленного конфига: 18,16 мин для грузовика, 17,39 для DP, 10,84 для DP с операциями по 1 секунде, 17,69 для эвристики статьи. Это результаты конкретного участка и допущений, а не универсальная оценка моделей.
-
-Команда `tools.verify_results` повторно проверяет сохранённые здания, дорожную геометрию всех путей, матрицы времени, временные шкалы, обслуживание каждого клиента, проценты и целостность файлов карт; отчёт сохраняется в `validation.json`.
-
-
-
-
-
-.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/experiment_0n
