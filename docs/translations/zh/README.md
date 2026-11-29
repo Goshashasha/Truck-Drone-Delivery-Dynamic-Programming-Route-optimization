@@ -45,16 +45,16 @@
 
 ### MILP 方程概览
 
-论文建立混合整数线性规划。设 $C$ 为客户，$0$ 与 $n+1$ 表示同一实际仓库的出发和返回。二元变量 $x_{ik}$ 选择卡车弧，$y_{ijk}$ 选择无人机架次。$t_i,t'_i$ 描述时间，$u_i,p_{ik}$ 描述访问顺序。
+论文建立混合整数线性规划。设 $`C`$ 为客户，$`0`$ 与 $`n+1`$ 表示同一实际仓库的出发和返回。二元变量 $`x_{ik}`$ 选择卡车弧，$`y_{ijk}`$ 选择无人机架次。$`t_i,t'_i`$ 描述时间，$`u_i,p_{ik}`$ 描述访问顺序。
 
 | 方程组 | 作用 |
 |---|---|
-| 目标 $\min t_{n+1}$ | 最小化完成时间 |
-| $\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1$，$j\in C$ | 在可行弧和架次上保证每客户恰好服务一次 |
+| 目标 $`\min t_{n+1}`$ | 最小化完成时间 |
+| $`\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1`$，$`j\in C`$ | 在可行弧和架次上保证每客户恰好服务一次 |
 | 出发、返回和流守恒 | 连接出发仓库与返回仓库的卡车路径 |
-| $u_i,p_{ik}$ 顺序约束 | 排除子回路并协调起飞和会合顺序 |
-| $x$ 与 $y$ 的联系 | 仅在卡车在场时允许起飞和回收 |
-| 足够大 $M$ 的时间约束 | 激活选中弧和架次的行驶与同步 |
+| $`u_i,p_{ik}`$ 顺序约束 | 排除子回路并协调起飞和会合顺序 |
+| $`x`$ 与 $`y`$ 的联系 | 仅在卡车在场时允许起飞和回收 |
+| 足够大 $`M`$ 的时间约束 | 激活选中弧和架次的行驶与同步 |
 | 无人机续航 | 限制包括等待的持续时间 |
 | 架次不重叠 | 禁止同一无人机同时执行任务 |
 
@@ -68,11 +68,11 @@
 
 联合区段的物理持续时间：
 
-$$
+```math
 B=s_L+\max(T_{truck},T_{flight})+s_R.
-$$
+```
 
-最大值表示先到者等待。论文实现采用 $\max(T_{truck},T_{flight})+s_R\le e$ 检查续航，起飞准备不计入续航。
+最大值表示先到者等待。论文实现采用 $`\max(T_{truck},T_{flight})+s_R\le e`$ 检查续航，起飞准备不计入续航。
 
 <a id="dp"></a>
 ## 3. 自主模型与方程
@@ -81,73 +81,75 @@ $$
 
 ### 共同输入和纯卡车模型
 
-设 $C=\{1,\ldots,n\}$、仓库为 $0$、道路接入点为 $a_i$、建筑内客户为 $b_j$。代码使用米和秒，将 km/h 转为 m/s：
+设 $`C=\lbrace 1,\ldots,n\rbrace `$、仓库为 $`0`$、道路接入点为 $`a_i`$、建筑内客户为 $`b_j`$。代码使用米和秒，将 km/h 转为 m/s：
 
-$$
+```math
 t^T_{ik}=d_G(a_i,a_k)/v_T,\qquad
  t^{out}_{ij}=\|a_i-b_j\|/v_D,\qquad
  t^{in}_{jk}=\|b_j-a_k\|/v_D.
-$$
+```
 
 卡车沿路网最短路径行驶，无人机沿起飞接入点到客户、再到会合接入点的直线飞行。额外客户服务时间为零。
 
-`truck_only` 精确求解旅行商问题。$H_i(A,k)$ 为从 $i$ 出发，访问 $A$ 中所有客户并结束于 $k\in A$ 的最短时间：
+`truck_only` 精确求解旅行商问题。$`H_i(A,k)`$ 为从 $`i`$ 出发，访问 $`A`$ 中所有客户并结束于 $`k\in A`$ 的最短时间：
 
-$$
-H_i(\{k\},k)=t^T_{ik},
-$$
-$$
-H_i(A,k)=\min_{q\in A\setminus\{k\}}\big[H_i(A\setminus\{k\},q)+t^T_{qk}\big],
-$$
-$$
+```math
+H_i(\lbrace k\rbrace ,k)=t^T_{ik},
+```
+```math
+H_i(A,k)=\min_{q\in A\setminus\lbrace k\rbrace }\big[H_i(A\setminus\lbrace k\rbrace ,q)+t^T_{qk}\big],
+```
+```math
 T_{truck}=\min_{k\in C}\big[H_0(C,k)+t^T_{k0}\big].
-$$
+```
 
 前两式为 Held–Karp 子集递推，最后一式返回仓库闭合路线。联合 DP 复用相同路径表。
 
 ### 联合配送方程
 
-$S$ 是已服务客户，$U=C\setminus S$ 是剩余客户，$i$ 是当前卡车与无人机共同位置。经过 $\Lambda$、结束于 $k$ 的最佳卡车路径为：
+$`S`$ 是已服务客户，$`U=C\setminus S`$ 是剩余客户，$`i`$ 是当前卡车与无人机共同位置。经过 $`\Lambda`$、结束于 $`k`$ 的最佳卡车路径为：
 
-$$
-P(i,\Lambda,k)=H_i(\Lambda\cup\{k\},k),\qquad P(i,\varnothing,k)=t^T_{ik}.
-$$
+```math
+P(i,\Lambda,k)=H_i(\Lambda\cup\lbrace k\rbrace ,k),\qquad P(i,\varnothing,k)=t^T_{ik}.
+```
 
-对于服务 $j$ 并在另一客户 $k$ 处会合的架次：
+对于服务 $`j`$ 并在另一客户 $`k`$ 处会合的架次：
 
-$$
+```math
 f_{ijk}=t^{out}_{ij}+t^{in}_{jk},\qquad
-h_{ij\Lambda k}=\max\{P(i,\Lambda,k),f_{ijk}\},
-$$
-$$
+h_{ij\Lambda k}=\max\lbrace P(i,\Lambda,k),f_{ijk}\rbrace ,
+```
+```math
 h_{ij\Lambda k}\le e,\qquad
 B_{ij\Lambda k}=s_L+h_{ij\Lambda k}+s_R.
-$$
+```
 
-$f$ 为飞行时间，$h$ 为会合前运动与等待，$B$ 为完整联合动作时间。自主模型续航限制 $h$，不包含起飞和回收。
+$`f`$ 为飞行时间，$`h`$ 为会合前运动与等待，$`B`$ 为完整联合动作时间。自主模型续航限制 $`h`$，不包含起飞和回收。
 
 仅在正节省时考虑无人机区段：
 
-$$
-P(i,\Lambda\cup\{j\},k)-B_{ij\Lambda k}>0.
-$$
+```math
+P(i,\Lambda\cup\lbrace j\rbrace ,k)-B_{ij\Lambda k}>0.
+```
 
 比较保持客户集合和端点一致。不划算的联合区段可由纯卡车替代，因此此筛选保留本模型最优性。
 
-设 $\Omega(S,i)$ 包含可行 $(j,\Lambda,k)$，其中 $j,k\in U$、$j\ne k$、$\Lambda\subseteq U\setminus\{j,k\}$。最短剩余时间满足：
+设 $`\Omega(S,i)`$ 包含可行 $`(j,\Lambda,k)`$，其中 $`j,k\in U`$、$`j\ne k`$、$`\Lambda\subseteq U\setminus\lbrace j,k\rbrace `$。最短剩余时间满足：
 
-$$
-F(S;i)=\min\left\{
-\min_{k\in U}\left[t^T_{ik}+F(S\cup\{k\};k)\right],
-\min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\{j,k\}\cup\Lambda;k)\right]
-\right\}.
-$$
+```math
+F(S;i)=\min\left\lbrace
+\begin{aligned}
+&\min_{k\in U}\left[t^T_{ik}+F(S\cup\lbrace k\rbrace ;k)\right],\\
+&\min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\lbrace j,k\rbrace \cup\Lambda;k)\right]
+\end{aligned}
+\right\rbrace .
+```
 
-第一项由卡车服务一位客户并携带无人机；第二项由无人机服务 $j$，卡车并行服务 $\Lambda$ 与 $k$。终止条件和结果：
+第一项由卡车服务一位客户并携带无人机；第二项由无人机服务 $`j`$，卡车并行服务 $`\Lambda`$ 与 $`k`$。终止条件和结果：
 
-$$
+```math
 F(C;i)=t^T_{i0},\qquad T=F(\varnothing;0).
-$$
+```
 
 [详细模型](model.md)提供更多方程解释。
 
@@ -239,9 +241,9 @@ $$
 
 百分比节省：
 
-$$
+```math
 100\,(T_{truck}-T_{scenario})/T_{truck}.
-$$
+```
 
 正值表示配送时间减少。求解运行时间与配送时间不同，计算成本比较还需考虑预处理。
 

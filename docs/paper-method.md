@@ -4,7 +4,7 @@ English is authoritative. [Russian](translations/ru/paper-method.md) · [Chinese
 
 ## Equation overview
 
-The FSTSP MILP minimizes final return time. Binary truck arcs $x_{ik}$ and drone sorties $y_{ijk}$ assign each customer exactly once: $\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1$, over feasible arcs/sorties. Flow constraints connect departure and return; order variables eliminate subtours. Time variables with big-M implications enforce travel and synchronized handling. Endurance bounds and sortie-order constraints prevent excessive duration and overlapping use of the single drone. The program does not solve this MILP. The [full mathematical model](paper-model.md) includes all 32 numbered equations, notation, and explanations, with its original verification caveat retained.
+The FSTSP MILP minimizes final return time. Binary truck arcs $`x_{ik}`$ and drone sorties $`y_{ijk}`$ assign each customer exactly once: $`\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1`$, over feasible arcs/sorties. Flow constraints connect departure and return; order variables eliminate subtours. Time variables with big-M implications enforce travel and synchronized handling. Endurance bounds and sortie-order constraints prevent excessive duration and overlapping use of the single drone. The program does not solve this MILP. The [full mathematical model](paper-model.md) includes all 32 numbered equations, notation, and explanations, with its original verification caveat retained.
 
 ## Heuristic mapping
 

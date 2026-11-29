@@ -45,16 +45,16 @@ Each customer is served exactly once by one vehicle. The drone carries one parce
 
 ### Overview of the MILP equations
 
-The paper formulates a mixed-integer linear program. Let $C$ be the customers, with $0$ and $n+1$ representing departure and return at the same physical depot. Binary variables $x_{ik}$ select truck arcs, and $y_{ijk}$ select drone sorties. Variables $t_i,t'_i$ describe timing; $u_i,p_{ik}$ describe visit order.
+The paper formulates a mixed-integer linear program. Let $`C`$ be the customers, with $`0`$ and $`n+1`$ representing departure and return at the same physical depot. Binary variables $`x_{ik}`$ select truck arcs, and $`y_{ijk}`$ select drone sorties. Variables $`t_i,t'_i`$ describe timing; $`u_i,p_{ik}`$ describe visit order.
 
 | Equation group | Purpose |
 |---|---|
-| Objective $\min t_{n+1}$ | Minimize route completion time |
-| $\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1$, $j\in C$ | Serve each customer exactly once; sums range over eligible arcs and sorties |
+| Objective $`\min t_{n+1}`$ | Minimize route completion time |
+| $`\sum_i x_{ij}+\sum_{i,k}y_{ijk}=1`$, $`j\in C`$ | Serve each customer exactly once; sums range over eligible arcs and sorties |
 | Departure, return, and flow conservation | Form a truck route from the departure depot to the return depot |
-| Order constraints on $u_i,p_{ik}$ | Eliminate disconnected subtours and order launches and recoveries |
-| Links between $x$ and $y$ | Allow launches and recoveries only where the truck is present |
-| Timing constraints with a sufficiently large $M$ | Activate travel and synchronization constraints for selected arcs and sorties |
+| Order constraints on $`u_i,p_{ik}`$ | Eliminate disconnected subtours and order launches and recoveries |
+| Links between $`x`$ and $`y`$ | Allow launches and recoveries only where the truck is present |
+| Timing constraints with a sufficiently large $`M`$ | Activate travel and synchronization constraints for selected arcs and sorties |
 | Drone endurance | Bound sortie duration, including waiting |
 | Nonoverlapping sorties | Prevent the single drone from executing simultaneous assignments |
 
@@ -68,11 +68,11 @@ The initial TSP is solved exactly in this project. Every proposed modification i
 
 The physical duration of a joint segment is
 
-$$
+```math
 B=s_L+\max(T_{truck},T_{flight})+s_R.
-$$
+```
 
-The maximum accounts for waiting by the earlier arrival. In the paper implementation, endurance is checked as $\max(T_{truck},T_{flight})+s_R\le e$; launch preparation is excluded from endurance.
+The maximum accounts for waiting by the earlier arrival. In the paper implementation, endurance is checked as $`\max(T_{truck},T_{flight})+s_R\le e`$; launch preparation is excluded from endurance.
 
 <a id="dp"></a>
 ## 3. The custom model and its equations
@@ -81,73 +81,75 @@ The custom simplified model was developed to select joint delivery actions exact
 
 ### Shared inputs and the truck-only model
 
-Let $C=\{1,\ldots,n\}$, with depot $0$, road access point $a_i$, and customer location $b_j$ inside a building. The implementation uses metres and seconds, converting speeds from km/h to m/s:
+Let $`C=\lbrace 1,\ldots,n\rbrace `$, with depot $`0`$, road access point $`a_i`$, and customer location $`b_j`$ inside a building. The implementation uses metres and seconds, converting speeds from km/h to m/s:
 
-$$
+```math
 t^T_{ik}=d_G(a_i,a_k)/v_T,\qquad
  t^{out}_{ij}=\|a_i-b_j\|/v_D,\qquad
  t^{in}_{jk}=\|b_j-a_k\|/v_D.
-$$
+```
 
 Truck travel follows shortest paths in the road graph. Drone travel follows straight lines from the launch access point to the customer, then to the rendezvous access point. Additional customer service time is assumed to be zero.
 
-The `truck_only` baseline solves the traveling salesman problem exactly. Let $H_i(A,k)$ be the shortest travel time from $i$, visiting all customers in $A$ and ending at $k\in A$:
+The `truck_only` baseline solves the traveling salesman problem exactly. Let $`H_i(A,k)`$ be the shortest travel time from $`i`$, visiting all customers in $`A`$ and ending at $`k\in A`$:
 
-$$
-H_i(\{k\},k)=t^T_{ik},
-$$
-$$
-H_i(A,k)=\min_{q\in A\setminus\{k\}}\big[H_i(A\setminus\{k\},q)+t^T_{qk}\big],
-$$
-$$
+```math
+H_i(\lbrace k\rbrace ,k)=t^T_{ik},
+```
+```math
+H_i(A,k)=\min_{q\in A\setminus\lbrace k\rbrace }\big[H_i(A\setminus\lbrace k\rbrace ,q)+t^T_{qk}\big],
+```
+```math
 T_{truck}=\min_{k\in C}\big[H_0(C,k)+t^T_{k0}\big].
-$$
+```
 
 The first two equations are the Held–Karp subset recurrence. The last closes the tour by returning to the depot. The joint delivery DP reuses these path tables.
 
 ### Joint delivery equations
 
-Let $S$ be the served customers, $U=C\setminus S$ the remaining customers, and $i$ the current shared position of the truck and drone. The best truck path through customers $\Lambda$, ending at customer $k$, is
+Let $`S`$ be the served customers, $`U=C\setminus S`$ the remaining customers, and $`i`$ the current shared position of the truck and drone. The best truck path through customers $`\Lambda`$, ending at customer $`k`$, is
 
-$$
-P(i,\Lambda,k)=H_i(\Lambda\cup\{k\},k),\qquad P(i,\varnothing,k)=t^T_{ik}.
-$$
+```math
+P(i,\Lambda,k)=H_i(\Lambda\cup\lbrace k\rbrace ,k),\qquad P(i,\varnothing,k)=t^T_{ik}.
+```
 
-For a sortie serving $j$ and meeting the truck at another customer $k$:
+For a sortie serving $`j`$ and meeting the truck at another customer $`k`$:
 
-$$
+```math
 f_{ijk}=t^{out}_{ij}+t^{in}_{jk},\qquad
-h_{ij\Lambda k}=\max\{P(i,\Lambda,k),f_{ijk}\},
-$$
-$$
+h_{ij\Lambda k}=\max\lbrace P(i,\Lambda,k),f_{ijk}\rbrace ,
+```
+```math
 h_{ij\Lambda k}\le e,\qquad
 B_{ij\Lambda k}=s_L+h_{ij\Lambda k}+s_R.
-$$
+```
 
-Here $f$ is flight time, $h$ is time until rendezvous including waiting, and $B$ is the complete joint action duration. In the custom model, endurance bounds $h$, excluding launch and recovery.
+Here $`f`$ is flight time, $`h`$ is time until rendezvous including waiting, and $`B`$ is the complete joint action duration. In the custom model, endurance bounds $`h`$, excluding launch and recovery.
 
 A drone segment is considered only if it produces a positive saving:
 
-$$
-P(i,\Lambda\cup\{j\},k)-B_{ij\Lambda k}>0.
-$$
+```math
+P(i,\Lambda\cup\lbrace j\rbrace ,k)-B_{ij\Lambda k}>0.
+```
 
 Both alternatives have the same served customers and endpoints. This filter preserves optimality within this model: an unprofitable joint segment can be replaced with truck-only service.
 
-Let $\Omega(S,i)$ contain the feasible triples $(j,\Lambda,k)$, where $j,k\in U$, $j\ne k$, and $\Lambda\subseteq U\setminus\{j,k\}$. The minimum remaining completion time satisfies
+Let $`\Omega(S,i)`$ contain the feasible triples $`(j,\Lambda,k)`$, where $`j,k\in U`$, $`j\ne k`$, and $`\Lambda\subseteq U\setminus\lbrace j,k\rbrace `$. The minimum remaining completion time satisfies
 
-$$
-F(S;i)=\min\left\{
-\min_{k\in U}\left[t^T_{ik}+F(S\cup\{k\};k)\right],
-\min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\{j,k\}\cup\Lambda;k)\right]
-\right\}.
-$$
+```math
+F(S;i)=\min\left\lbrace
+\begin{aligned}
+&\min_{k\in U}\left[t^T_{ik}+F(S\cup\lbrace k\rbrace ;k)\right],\\
+&\min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\lbrace j,k\rbrace \cup\Lambda;k)\right]
+\end{aligned}
+\right\rbrace .
+```
 
-The first alternative serves a customer by truck while carrying the drone. The second serves $j$ by drone and $\Lambda$ and $k$ by truck in parallel. The terminal condition and final answer are
+The first alternative serves a customer by truck while carrying the drone. The second serves $`j`$ by drone and $`\Lambda`$ and $`k`$ by truck in parallel. The terminal condition and final answer are
 
-$$
+```math
 F(C;i)=t^T_{i0},\qquad T=F(\varnothing;0).
-$$
+```
 
 The [custom model notes](docs/model.md) provide further equation explanations.
 
@@ -239,9 +241,9 @@ The additional documentation maps are rendered from saved solutions, without rer
 
 Reported percentage savings are
 
-$$
+```math
 100\,(T_{truck}-T_{scenario})/T_{truck}.
-$$
+```
 
 Positive values mean less delivery time. Solver runtime and delivery completion time are different quantities; computational comparisons should also account for preprocessing.
 
