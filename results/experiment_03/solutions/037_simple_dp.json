@@ -1,0 +1,200 @@
+{
+  "scenario": "simple_dp",
+  "status": "optimal",
+  "completion_s": 1217.7997505937278,
+  "moves": [
+    {
+      "truck": [
+        0,
+        12
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    },
+    {
+      "truck": [
+        12,
+        10,
+        4,
+        2,
+        11,
+        3,
+        1,
+        7,
+        5,
+        6
+      ],
+      "drone_customer": 8,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        6,
+        9
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    },
+    {
+      "truck": [
+        9,
+        0
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    }
+  ],
+  "runtime_s": 0.15215410001110286,
+  "metadata": {
+    "method": "exact student subset DP",
+    "launch_s": 60,
+    "recovery_s": 60,
+    "depot_drone_recovery": false,
+    "endurance_convention": "flight plus waiting, excludes handling",
+    "timeline": [
+      {
+        "truck": [
+          0,
+          12
+        ],
+        "drone_customer": null,
+        "start_s": 0.0,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 101.1482202926561,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 101.1482202926561,
+        "truck_arrivals": [
+          {
+            "node": 12,
+            "arrival_s": 101.1482202926561
+          }
+        ]
+      },
+      {
+        "truck": [
+          12,
+          10,
+          4,
+          2,
+          11,
+          3,
+          1,
+          7,
+          5,
+          6
+        ],
+        "drone_customer": 8,
+        "start_s": 101.1482202926561,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 822.8832074413694,
+        "drone_flight_s": 149.82610042467053,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 673.0571070166989,
+        "end_s": 1044.0314277340256,
+        "truck_arrivals": [
+          {
+            "node": 10,
+            "arrival_s": 255.756251415417
+          },
+          {
+            "node": 4,
+            "arrival_s": 323.96638976811107
+          },
+          {
+            "node": 2,
+            "arrival_s": 386.1037842576614
+          },
+          {
+            "node": 11,
+            "arrival_s": 533.5581622493534
+          },
+          {
+            "node": 3,
+            "arrival_s": 612.3615656239299
+          },
+          {
+            "node": 1,
+            "arrival_s": 659.4307648940577
+          },
+          {
+            "node": 7,
+            "arrival_s": 742.0637423303207
+          },
+          {
+            "node": 5,
+            "arrival_s": 901.7937200479209
+          },
+          {
+            "node": 6,
+            "arrival_s": 984.0314277340256
+          }
+        ]
+      },
+      {
+        "truck": [
+          6,
+          9
+        ],
+        "drone_customer": null,
+        "start_s": 1044.0314277340256,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 15.61195477453868,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 1059.6433825085642,
+        "truck_arrivals": [
+          {
+            "node": 9,
+            "arrival_s": 1059.6433825085642
+          }
+        ]
+      },
+      {
+        "truck": [
+          9,
+          0
+        ],
+        "drone_customer": null,
+        "start_s": 1059.6433825085642,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 158.15636808516376,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 1217.7997505937278,
+        "truck_arrivals": [
+          {
+            "node": 0,
+            "arrival_s": 1217.7997505937278
+          }
+        ]
+      }
+    ],
+    "assignments": {
+      "1": "truck",
+      "2": "truck",
+      "3": "truck",
+      "4": "truck",
+      "5": "truck",
+      "6": "truck",
+      "7": "truck",
+      "8": "drone",
+      "9": "truck",
+      "10": "truck",
+      "11": "truck",
+      "12": "truck"
+    },
+    "shared_preprocessing_s": 0.03926210000645369
+  }
+}

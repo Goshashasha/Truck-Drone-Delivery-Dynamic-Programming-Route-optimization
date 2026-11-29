@@ -12,7 +12,7 @@ from delivery.plots import SCENARIOS, valid_image, should_draw_route
 from delivery.validation import replay, validate_instance
 
 
-def verify(output: Path) -> dict:
+def verify(output: Path, write_report: bool = True) -> dict:
     cfg = json.loads((output/"effective_config.json").read_text(encoding="utf-8"))
     city = restore_city(output/"map.json")
     rows = json.loads((output/"results.json").read_text(encoding="utf-8"))
@@ -58,11 +58,14 @@ def verify(output: Path) -> dict:
               "checks": ["building containment", "road-only path geometry", "travel-time matrices",
                          "exactly-once customer service", "model-specific endurance and timeline",
                          "paired percentages", "DP monotonicity", "map file integrity"]}
-    write_json(output/"validation.json", report)
+    if write_report:
+        write_json(output/"validation.json", report)
     return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", nargs="?", default="results/osm")
-    print(json.dumps(verify(Path(parser.parse_args().output)), indent=2))
+    parser.add_argument("--read-only", action="store_true", help="Check without writing validation.json")
+    args = parser.parse_args()
+    print(json.dumps(verify(Path(args.output), write_report=not args.read_only), indent=2))

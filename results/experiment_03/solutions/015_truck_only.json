@@ -1,0 +1,130 @@
+{
+  "scenario": "truck_only",
+  "status": "optimal",
+  "completion_s": 1032.827782275195,
+  "moves": [
+    {
+      "truck": [
+        0,
+        11,
+        9,
+        3,
+        2,
+        4,
+        10,
+        6,
+        7,
+        1,
+        12,
+        5,
+        8,
+        0
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    }
+  ],
+  "runtime_s": 0.00037780002458021045,
+  "metadata": {
+    "method": "exact Held-Karp TSP",
+    "timeline": [
+      {
+        "truck": [
+          0,
+          11,
+          9,
+          3,
+          2,
+          4,
+          10,
+          6,
+          7,
+          1,
+          12,
+          5,
+          8,
+          0
+        ],
+        "drone_customer": null,
+        "start_s": 0.0,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 1032.827782275195,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 1032.827782275195,
+        "truck_arrivals": [
+          {
+            "node": 11,
+            "arrival_s": 93.52981771289036
+          },
+          {
+            "node": 9,
+            "arrival_s": 184.71992315574983
+          },
+          {
+            "node": 3,
+            "arrival_s": 217.9433796081141
+          },
+          {
+            "node": 2,
+            "arrival_s": 255.82720808958152
+          },
+          {
+            "node": 4,
+            "arrival_s": 340.814106692004
+          },
+          {
+            "node": 10,
+            "arrival_s": 447.50907293805597
+          },
+          {
+            "node": 6,
+            "arrival_s": 468.5033198314375
+          },
+          {
+            "node": 7,
+            "arrival_s": 537.1387071066506
+          },
+          {
+            "node": 1,
+            "arrival_s": 622.4576274146061
+          },
+          {
+            "node": 12,
+            "arrival_s": 693.9710706445911
+          },
+          {
+            "node": 5,
+            "arrival_s": 842.5081106253867
+          },
+          {
+            "node": 8,
+            "arrival_s": 978.1160327495032
+          },
+          {
+            "node": 0,
+            "arrival_s": 1032.827782275195
+          }
+        ]
+      }
+    ],
+    "assignments": {
+      "1": "truck",
+      "2": "truck",
+      "3": "truck",
+      "4": "truck",
+      "5": "truck",
+      "6": "truck",
+      "7": "truck",
+      "8": "truck",
+      "9": "truck",
+      "10": "truck",
+      "11": "truck",
+      "12": "truck"
+    },
+    "shared_preprocessing_s": 0.017067500040866435
+  }
+}

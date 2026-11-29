@@ -1,0 +1,52 @@
+{
+  "truck_only": {
+    "attempts": 50,
+    "valid": 50,
+    "statuses": {
+      "optimal": 50
+    },
+    "mean_min": 18.162951438814694,
+    "median_min": 17.93388725553869,
+    "q1_min": 17.08916573844555,
+    "q3_min": 19.240712773323306
+  },
+  "simple_dp": {
+    "attempts": 50,
+    "valid": 50,
+    "statuses": {
+      "optimal": 50
+    },
+    "mean_min": 17.387900378815534,
+    "median_min": 17.107016480970266,
+    "q1_min": 16.192448655776168,
+    "q3_min": 18.465380845003498
+  },
+  "simple_dp_fast": {
+    "attempts": 50,
+    "valid": 50,
+    "statuses": {
+      "optimal": 50
+    },
+    "mean_min": 10.837810934783215,
+    "median_min": 10.980428920905421,
+    "q1_min": 10.074393657488626,
+    "q3_min": 11.550099254045184
+  },
+  "article": {
+    "attempts": 50,
+    "valid": 50,
+    "statuses": {
+      "heuristic": 50
+    },
+    "mean_min": 17.694619054888715,
+    "median_min": 17.405399507085082,
+    "q1_min": 16.603214018417003,
+    "q3_min": 18.750526972036177
+  },
+  "sensitivity": {
+    "paired_valid": 50,
+    "positive_means": "fast handling saves time",
+    "mean_saving_s": 393.0053666419394,
+    "median_saving_s": 387.1559612999945
+  }
+}

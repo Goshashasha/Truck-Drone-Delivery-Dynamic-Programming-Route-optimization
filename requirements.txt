@@ -1,8 +1,2 @@
-numpy>=1.26
-networkx>=3.2
-matplotlib>=3.9
-requests>=2.31
-shapely>=2.0
-pyproj>=3.6
-numba>=0.60
-pypdf>=5.0
+# Install the project and its runtime dependencies from this checkout.
+-e .

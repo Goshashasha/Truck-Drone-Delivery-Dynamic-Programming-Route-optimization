@@ -1,0 +1,11 @@
+# Recorded experiment direct dependencies; Python 3.12.2, Windows.
+# Historical snapshot, not a complete transitive lock or a claim of cross-platform bitwise reproducibility.
+numpy==2.5.4
+networkx==3.6.1
+matplotlib==3.11.2
+requests==2.31.0
+shapely==2.2.0
+pyproj==3.8.0
+numba==0.68.1
+# Pillow was captured during README image preparation, not the original batch manifest.
+pillow==12.3.0

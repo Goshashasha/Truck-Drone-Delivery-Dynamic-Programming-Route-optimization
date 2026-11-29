@@ -1,0 +1,137 @@
+{
+  "scenario": "article",
+  "status": "heuristic",
+  "completion_s": 978.1089365750413,
+  "moves": [
+    {
+      "truck": [
+        0,
+        9,
+        1,
+        10,
+        6,
+        5,
+        7,
+        2,
+        8,
+        3,
+        12,
+        11,
+        4,
+        0
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    }
+  ],
+  "runtime_s": 0.0034294999786652625,
+  "metadata": {
+    "method": "Murray-Chu route-and-reassign, feasibility-checked adaptation",
+    "source": "2015 paper section 3.3 Algorithms 1-5, PDF pages 9-12",
+    "initial_tsp": "exact Held-Karp",
+    "launch_s": 60,
+    "recovery_s": 60,
+    "endurance_convention": "flight plus waiting plus recovery; launch excluded",
+    "changes": [],
+    "optimality_gap": null,
+    "timeline": [
+      {
+        "truck": [
+          0,
+          9,
+          1,
+          10,
+          6,
+          5,
+          7,
+          2,
+          8,
+          3,
+          12,
+          11,
+          4,
+          0
+        ],
+        "drone_customer": null,
+        "start_s": 0.0,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 978.1089365750413,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 978.1089365750413,
+        "truck_arrivals": [
+          {
+            "node": 9,
+            "arrival_s": 134.64477286284654
+          },
+          {
+            "node": 1,
+            "arrival_s": 176.36507237616274
+          },
+          {
+            "node": 10,
+            "arrival_s": 243.83826480994645
+          },
+          {
+            "node": 6,
+            "arrival_s": 281.289920387743
+          },
+          {
+            "node": 5,
+            "arrival_s": 365.4361131176645
+          },
+          {
+            "node": 7,
+            "arrival_s": 376.2807094412414
+          },
+          {
+            "node": 2,
+            "arrival_s": 458.3588965235763
+          },
+          {
+            "node": 8,
+            "arrival_s": 553.4072635140902
+          },
+          {
+            "node": 3,
+            "arrival_s": 626.0011094999581
+          },
+          {
+            "node": 12,
+            "arrival_s": 680.9269238567426
+          },
+          {
+            "node": 11,
+            "arrival_s": 793.9552874458831
+          },
+          {
+            "node": 4,
+            "arrival_s": 853.0069016824468
+          },
+          {
+            "node": 0,
+            "arrival_s": 978.1089365750411
+          }
+        ]
+      }
+    ],
+    "assignments": {
+      "1": "truck",
+      "2": "truck",
+      "3": "truck",
+      "4": "truck",
+      "5": "truck",
+      "6": "truck",
+      "7": "truck",
+      "8": "truck",
+      "9": "truck",
+      "10": "truck",
+      "11": "truck",
+      "12": "truck"
+    },
+    "shared_preprocessing_s": 0.0385237000300549
+  }
+}

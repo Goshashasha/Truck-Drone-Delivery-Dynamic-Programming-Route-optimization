@@ -1,0 +1,22 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e .
+      - run: python -m compileall -q delivery tools tests
+      - run: python -m unittest discover -s tests -v
+      - run: python -m tools.check_docs
+      - run: python -m tools.verify_results results/experiment_03 --read-only
+      - run: python -m delivery demo --runs 1 --customers 5 --output tmp/ci-demo

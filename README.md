@@ -1,6 +1,22 @@
-﻿# Optimizing Truck-and-Drone Delivery
+# truck-drone-delivery-dp
+
+An educational project from **SCUT, autumn 2026**, for students working on similar optimization assignments. Goshashasha developed the custom model and experiment design; the code was generated with AI assistance from that model, its description, and the assignment. This is one possible learning example, not an official course solution or a claim of a novel research algorithm.
+
+**Languages:** English (authoritative) · [Русский](docs/translations/ru/README.md) · [中文](docs/translations/zh/README.md)
+
+**Learning path:** [assignment](docs/assignment/project-guide.pdf) → [model](docs/model.md) → small offline demo below → [architecture](docs/architecture.md) → [reproduce results](docs/experiments.md).
+
+The assignment requires a meaningful decision, a model, a suitable method, a numerical comparison, sensitivity or an extension, and insight. It explicitly does not require a new optimization algorithm. This project studies customer assignment/routing and handling-time sensitivity, not optimal battery size or speed.
 
 This project investigates when a drone can reduce urban parcel delivery time. It compares a truck-only route, a custom exact dynamic programming model, and an implementation of the Murray–Chu heuristic on identical customer sets. A separate sensitivity experiment measures the effect of drone launch and recovery times.
+
+**Detailed mathematical references**
+
+| Document | Contents |
+|---|---|
+| [Custom truck–drone DP model](docs/model.md) | Full formulation, notation, equations (1)–(13), explanations, and assumptions |
+| [Paper FSTSP mathematical model](docs/paper-model.md) | Full MILP transcription, notation, equations (1)–(32), and equation explanations |
+| [Paper heuristic implementation](docs/paper-method.md) | Algorithms 1–5 mapping and explicit implementation adaptations |
 
 ## Contents
 
@@ -23,7 +39,7 @@ The project uses real OpenStreetMap roads and buildings. The road graph is made 
 <a id="article"></a>
 ## 2. The paper's approach and the FSTSP model
 
-The project builds on C. C. Murray and A. G. Chu, *The Flying Sidekick Traveling Salesman Problem: Optimization of Drone-Assisted Parcel Delivery* (2015). The [local paper](The%20Flying%20Sidekick%20Traveling%20Salesman%20Problem%20Optimization%20of%20Drone-Assisted%20Parcel%20Delivery.pdf) presents the FSTSP formulation and an approximate solution procedure. This project studies FSTSP with one truck and one accompanying drone.
+The project builds on C. C. Murray and A. G. Chu, *The Flying Sidekick Traveling Salesman Problem: Optimization of Drone-Assisted Parcel Delivery* (2015). The [author-hosted paper](https://www.chasemurray.com/wp-content/uploads/2016/04/The_Flying_Sidekick_TSP.pdf) presents the FSTSP formulation and an approximate solution procedure ([DOI](https://doi.org/10.1016/j.trc.2015.03.005)). This project studies FSTSP with one truck and one accompanying drone.
 
 Each customer is served exactly once by one vehicle. The drone carries one parcel per sortie; the truck may serve several customers during that flight. A sortie has three nodes: launch, drone customer, and rendezvous. Another sortie can start after recovery. In the paper's approach, recovery at the final depot is also allowed.
 
@@ -42,17 +58,19 @@ The paper formulates a mixed-integer linear program. Let $C$ be the customers, w
 | Drone endurance | Bound sortie duration, including waiting |
 | Nonoverlapping sorties | Prevent the single drone from executing simultaneous assignments |
 
-This is a structural overview rather than a complete executable MILP. The [equation notes](FSTSP_article_model_en_ch.md) include a detailed transcription and explain that it has not yet been fully verified. The program **does not solve the paper's MILP**.
+This is a structural overview rather than a complete executable MILP. The [paper-method notes](docs/paper-method.md) explain the equation groups and the implementation mapping. The [full MILP transcription, notation, and equation explanations](docs/paper-model.md) are provided separately; its verification caveat is retained. The program **does not solve the paper's MILP**.
 
 ### Implemented paper heuristic
 
 The `article` scenario implements the route-and-reassign heuristic from Section 3.3, Algorithms 1–5. It starts with a truck TSP route, evaluates customer removals and relocations, including drone assignments, and selects the best positive improvement. Subroutes are updated, and boundaries of active sorties are fixed. The procedure stops when no improvement remains or the iteration limit is reached.
 
-The initial TSP is solved exactly in this project. Every proposed modification is also checked against the complete physical timeline, feasibility conditions, and actual time improvement. The result is a feasibility-checked adaptation of the heuristic, without a proof of FSTSP optimality. [Implementation correspondence and adaptations](ARTICLE_IMPLEMENTATION.md) are documented separately.
+The initial TSP is solved exactly in this project. Every proposed modification is also checked against the complete physical timeline, feasibility conditions, and actual time improvement. The result is a feasibility-checked adaptation of the heuristic, without a proof of FSTSP optimality. [Implementation correspondence and adaptations](docs/paper-method.md) are documented separately.
 
 The physical duration of a joint segment is
 
-$$B=s_L+\max(T_{truck},T_{flight})+s_R.$$
+$$
+B=s_L+\max(T_{truck},T_{flight})+s_R.
+$$
 
 The maximum accounts for waiting by the earlier arrival. In the paper implementation, endurance is checked as $\max(T_{truck},T_{flight})+s_R\le e$; launch preparation is excluded from endurance.
 
@@ -65,17 +83,25 @@ The custom simplified model was developed to select joint delivery actions exact
 
 Let $C=\{1,\ldots,n\}$, with depot $0$, road access point $a_i$, and customer location $b_j$ inside a building. The implementation uses metres and seconds, converting speeds from km/h to m/s:
 
-$$t^T_{ik}=d_G(a_i,a_k)/v_T,\qquad
+$$
+t^T_{ik}=d_G(a_i,a_k)/v_T,\qquad
  t^{out}_{ij}=\|a_i-b_j\|/v_D,\qquad
- t^{in}_{jk}=\|b_j-a_k\|/v_D.$$
+ t^{in}_{jk}=\|b_j-a_k\|/v_D.
+$$
 
 Truck travel follows shortest paths in the road graph. Drone travel follows straight lines from the launch access point to the customer, then to the rendezvous access point. Additional customer service time is assumed to be zero.
 
 The `truck_only` baseline solves the traveling salesman problem exactly. Let $H_i(A,k)$ be the shortest travel time from $i$, visiting all customers in $A$ and ending at $k\in A$:
 
-$$H_i(\{k\},k)=t^T_{ik},$$
-$$H_i(A,k)=\min_{q\in A\setminus\{k\}}\big[H_i(A\setminus\{k\},q)+t^T_{qk}\big],$$
-$$T_{truck}=\min_{k\in C}\big[H_0(C,k)+t^T_{k0}\big].$$
+$$
+H_i(\{k\},k)=t^T_{ik},
+$$
+$$
+H_i(A,k)=\min_{q\in A\setminus\{k\}}\big[H_i(A\setminus\{k\},q)+t^T_{qk}\big],
+$$
+$$
+T_{truck}=\min_{k\in C}\big[H_0(C,k)+t^T_{k0}\big].
+$$
 
 The first two equations are the Held–Karp subset recurrence. The last closes the tour by returning to the depot. The joint delivery DP reuses these path tables.
 
@@ -83,35 +109,47 @@ The first two equations are the Held–Karp subset recurrence. The last closes t
 
 Let $S$ be the served customers, $U=C\setminus S$ the remaining customers, and $i$ the current shared position of the truck and drone. The best truck path through customers $\Lambda$, ending at customer $k$, is
 
-$$P(i,\Lambda,k)=H_i(\Lambda\cup\{k\},k),\qquad P(i,\varnothing,k)=t^T_{ik}.$$
+$$
+P(i,\Lambda,k)=H_i(\Lambda\cup\{k\},k),\qquad P(i,\varnothing,k)=t^T_{ik}.
+$$
 
 For a sortie serving $j$ and meeting the truck at another customer $k$:
 
-$$f_{ijk}=t^{out}_{ij}+t^{in}_{jk},\qquad
-h_{ij\Lambda k}=\max\{P(i,\Lambda,k),f_{ijk}\},$$
-$$h_{ij\Lambda k}\le e,\qquad
-B_{ij\Lambda k}=s_L+h_{ij\Lambda k}+s_R.$$
+$$
+f_{ijk}=t^{out}_{ij}+t^{in}_{jk},\qquad
+h_{ij\Lambda k}=\max\{P(i,\Lambda,k),f_{ijk}\},
+$$
+$$
+h_{ij\Lambda k}\le e,\qquad
+B_{ij\Lambda k}=s_L+h_{ij\Lambda k}+s_R.
+$$
 
 Here $f$ is flight time, $h$ is time until rendezvous including waiting, and $B$ is the complete joint action duration. In the custom model, endurance bounds $h$, excluding launch and recovery.
 
 A drone segment is considered only if it produces a positive saving:
 
-$$P(i,\Lambda\cup\{j\},k)-B_{ij\Lambda k}>0.$$
+$$
+P(i,\Lambda\cup\{j\},k)-B_{ij\Lambda k}>0.
+$$
 
 Both alternatives have the same served customers and endpoints. This filter preserves optimality within this model: an unprofitable joint segment can be replaced with truck-only service.
 
 Let $\Omega(S,i)$ contain the feasible triples $(j,\Lambda,k)$, where $j,k\in U$, $j\ne k$, and $\Lambda\subseteq U\setminus\{j,k\}$. The minimum remaining completion time satisfies
 
-$$F(S;i)=\min\left\{
+$$
+F(S;i)=\min\left\{
 \min_{k\in U}\left[t^T_{ik}+F(S\cup\{k\};k)\right],
 \min_{(j,\Lambda,k)\in\Omega(S,i)}\left[B_{ij\Lambda k}+F(S\cup\{j,k\}\cup\Lambda;k)\right]
-\right\}.$$
+\right\}.
+$$
 
 The first alternative serves a customer by truck while carrying the drone. The second serves $j$ by drone and $\Lambda$ and $k$ by truck in parallel. The terminal condition and final answer are
 
-$$F(C;i)=t^T_{i0},\qquad T=F(\varnothing;0).$$
+$$
+F(C;i)=t^T_{i0},\qquad T=F(\varnothing;0).
+$$
 
-The [custom model notes](Simple_truck_drone_dp_model_en_ch.md) provide further equation explanations.
+The [custom model notes](docs/model.md) provide further equation explanations.
 
 ### Scope of the comparison
 
@@ -124,6 +162,8 @@ Differences in results therefore reflect both the search procedure and the feasi
 
 The saved [experiment](results/experiment_03) contains 50 sets of 12 customers and 200 feasible solutions. The study area is a 2 × 2 km square in central Helsinki, with a 750 m road buffer and seed 42. Truck and drone speeds are 30 and 50 km/h; drone endurance is 1800 s. Standard launch and recovery each take 60 s; in `simple_dp_fast`, each takes 1 s. All scenarios share the same input data for each instance.
 
+Parameter provenance: 60 s launch/recovery follows Section 5.1 of the paper. The 30/50 km/h speeds are project settings, not the paper's speed values, which are stated in mph. A 30 min endurance appears in the paper's experiments, but this is not a replication of its original instance design. The 1 s setting is a sensitivity scenario; no other parameter sensitivity has been evaluated here.
+
 ### Overall results
 
 | Scenario | Mean completion time, min | Median, min |
@@ -133,7 +173,7 @@ The saved [experiment](results/experiment_03) contains 50 sets of 12 customers a
 | Custom DP, 1 + 1 s | 10.838 | 10.980 |
 | Paper heuristic, 60 + 60 s | 17.695 | 17.405 |
 
-Source: [summary.json](results/experiment_03/summary.json). The mean paired saving from faster handling in DP is 393.01 s. This measures parameter sensitivity, not algorithm performance under identical conditions.
+Source: [summary.json](results/experiment_03/summary.json). The mean paired saving from faster handling in DP is 393.01 s. This measures parameter sensitivity, not algorithm performance under identical conditions. Standard DP beats the adapted heuristic in 27 paired cases and ties in 23 (tolerance 1e-6 s); differing feasible sets prevent interpreting these differences as an FSTSP optimality gap.
 
 ![Distribution of delivery completion times](results/experiment_03/plots/delivery_time.png)
 
@@ -184,7 +224,7 @@ The heuristic again retains the initial truck-only route. Standard DP saves 7.52
 
 Full-size maps: [truck](docs/images/experiment_03/008_truck_only.png), [DP](docs/images/experiment_03/008_simple_dp.png), [fast DP](docs/images/experiment_03/008_simple_dp_fast.png), [heuristic](docs/images/experiment_03/008_article.png).
 
-The additional documentation maps are rendered from saved solutions, without rerunning optimization or changing experimental inputs. Reproduce them with `python tools/render_readme_routes.py` from the project root. The original [route folder](results/experiment_03/routes) contains the first five instances; its one-based folder `instance_001` corresponds to `instance_id=0`.
+The additional documentation maps are rendered from saved solutions, without rerunning optimization or changing experimental inputs. Reproduce them with `python -m tools.render_readme_routes` from the project root. The original [route folder](results/experiment_03/routes) contains the first five instances; its one-based folder `instance_001` corresponds to `instance_id=0`.
 
 <a id="code"></a>
 ## 5. How the program works
@@ -199,37 +239,66 @@ The additional documentation maps are rendered from saved solutions, without rer
 
 Reported percentage savings are
 
-$$100\,(T_{truck}-T_{scenario})/T_{truck}.$$
+$$
+100\,(T_{truck}-T_{scenario})/T_{truck}.
+$$
 
 Positive values mean less delivery time. Solver runtime and delivery completion time are different quantities; computational comparisons should also account for preprocessing.
 
 <a id="run"></a>
 ## 6. Running the project and reading outputs
 
-From the project root in PowerShell:
+Use **Python 3.12**, the locally verified version. The package declares Python >=3.12; other versions have not been locally validated. Run commands from the repository root.
+
+Windows PowerShell:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m delivery prepare --config config.json
-.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/new_experiment
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
 
-`prepare` only prepares inputs in the configured output folder. `run` can also prepare inputs itself. To continue an interrupted experiment, use the same output folder with `--resume`. Use a new folder when changing physical parameters.
+Linux/macOS:
 
-```powershell
-.\.venv\Scripts\python.exe -m delivery run --config config.json --output results/new_experiment --resume
-.\.venv\Scripts\python.exe -m delivery demo
-.\.venv\Scripts\python.exe -m delivery plot --output results/experiment_03
-.\.venv\Scripts\python.exe -m unittest discover -s tests
-.\.venv\Scripts\python.exe tools/render_readme_routes.py
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
 ```
 
-An initial OSM download requires network access; alternatively, set `map.osm_file` to a local map file. `demo` uses an explicitly synthetic map to check the program. `plot` recreates experiment plots from saved data. Documentation comparison images are generated separately by `tools/render_readme_routes.py`.
+If PowerShell activation is unavailable, substitute `.\.venv\Scripts\python.exe` for `python`. The installed `truck-drone` command is an alias for `python -m delivery`. `run_experiment.py` remains a compatibility wrapper.
+
+Start with a five-customer synthetic offline example:
+
+```bash
+python -m delivery demo --runs 1 --customers 5 --output results/my_demo
+```
+
+It runs and validates all four scenarios, writing routes and result tables. Its geography is synthetic, not Helsinki. The first run includes Numba compilation.
+
+Audit the published experiment without changing its files:
+
+```bash
+python -m tools.verify_results results/experiment_03 --read-only
+python -m unittest discover -s tests -v
+python -m tools.check_docs
+```
+
+For new experiments, edit `config.json` and choose a new output directory:
+
+```bash
+python -m delivery run --config config.json --output results/my_experiment
+python -m delivery run --config config.json --output results/my_experiment --resume
+python -m tools.render_readme_routes
+```
+
+`--resume` validates and reuses saved solutions; it does not recompute them. The configuration defaults to `results/osm`, a historical local run, so an explicit `--output` avoids collisions. Initial OSM downloads require network access; `map.osm_file` supports local map input. Fresh downloads can change and are not exact reproductions of the saved snapshot.
+
+For an offline rerun of the saved instances into a new directory, see [experiment instructions](docs/experiments.md). Other parameters are configurable but have not been studied in the published sensitivity experiment. Only `experiment_03` is intended for Git; the other local result folders are preserved and ignored.
 
 | Output file or directory | Contents |
 |---|---|
-| `effective_config.json`, `manifest.json` | Actual settings and data provenance |
+| `effective_config.json`, `manifest.json` | Actual settings and provenance |
 | `map.json`, `instances/` | Map and reproducible customer sets |
 | `solutions/` | Routes, drone assignments, statuses, and timelines |
 | `results.csv`, `results.json` | Completion times, savings, and computational costs |
@@ -237,5 +306,10 @@ An initial OSM download requires network access; alternatively, set `map.osm_fil
 | `routes/`, `plots/` | Route maps and aggregate plots |
 | `run_status.json`, `plot_errors.json` | Run completeness and plotting errors |
 
-The saved `experiment_03` results use their own `effective_config.json`; the project's current configuration may differ.
+Exact subset DP grows exponentially; the configuration permits at most 15 customers, without a measured runtime guarantee. The model assumes constant speeds, zero additional service time, and drone-eligible parcels. Payload, weather, no-fly zones, and battery energy/weight are not modeled. Conclusions apply to these generated instances on one study area.
 
+Original code and documentation: [MIT license](LICENSE), copyright 2026 Goshashasha. OSM-derived data and the course PDF retain their own terms: [third-party notices](THIRD_PARTY_NOTICES.md). Maps: © OpenStreetMap contributors.
+
+Questions and corrections are welcome through issues or pull requests. For a bug report, include the command, configuration, and what went wrong; for code changes, run the tests described above.
+
+**AI use:** implementation was generated with AI assistance from the author's model, description, and assignment; repository preparation and documentation also used ChatGPT/Codex. Students remain responsible for understanding and checking reused work.

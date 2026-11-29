@@ -1,0 +1,188 @@
+{
+  "scenario": "simple_dp",
+  "status": "optimal",
+  "completion_s": 1072.6053105880192,
+  "moves": [
+    {
+      "truck": [
+        0,
+        12,
+        6
+      ],
+      "drone_customer": 8,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        6,
+        5,
+        4,
+        7,
+        11,
+        1
+      ],
+      "drone_customer": 2,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        1,
+        3,
+        9
+      ],
+      "drone_customer": 10,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        9,
+        0
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    }
+  ],
+  "runtime_s": 0.12307919998420402,
+  "metadata": {
+    "method": "exact student subset DP",
+    "launch_s": 60,
+    "recovery_s": 60,
+    "depot_drone_recovery": false,
+    "endurance_convention": "flight plus waiting, excludes handling",
+    "timeline": [
+      {
+        "truck": [
+          0,
+          12,
+          6
+        ],
+        "drone_customer": 8,
+        "start_s": 0.0,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 182.08514077375264,
+        "drone_flight_s": 120.27701880096348,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 61.808121972789166,
+        "end_s": 302.08514077375264,
+        "truck_arrivals": [
+          {
+            "node": 12,
+            "arrival_s": 218.87714566348262
+          },
+          {
+            "node": 6,
+            "arrival_s": 242.08514077375264
+          }
+        ]
+      },
+      {
+        "truck": [
+          6,
+          5,
+          4,
+          7,
+          11,
+          1
+        ],
+        "drone_customer": 2,
+        "start_s": 302.08514077375264,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 308.4929405371951,
+        "drone_flight_s": 228.68026322811482,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 79.8126773090803,
+        "end_s": 730.5780813109477,
+        "truck_arrivals": [
+          {
+            "node": 5,
+            "arrival_s": 441.6168812863883
+          },
+          {
+            "node": 4,
+            "arrival_s": 507.53014938058254
+          },
+          {
+            "node": 7,
+            "arrival_s": 577.8450572454959
+          },
+          {
+            "node": 11,
+            "arrival_s": 596.7576958935672
+          },
+          {
+            "node": 1,
+            "arrival_s": 670.5780813109477
+          }
+        ]
+      },
+      {
+        "truck": [
+          1,
+          3,
+          9
+        ],
+        "drone_customer": 10,
+        "start_s": 730.5780813109477,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 125.52145899490708,
+        "drone_flight_s": 84.15034100887515,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 41.37111798603193,
+        "end_s": 976.0995403058548,
+        "truck_arrivals": [
+          {
+            "node": 3,
+            "arrival_s": 871.5628012855688
+          },
+          {
+            "node": 9,
+            "arrival_s": 916.0995403058548
+          }
+        ]
+      },
+      {
+        "truck": [
+          9,
+          0
+        ],
+        "drone_customer": null,
+        "start_s": 976.0995403058548,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 96.50577028216429,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 1072.6053105880192,
+        "truck_arrivals": [
+          {
+            "node": 0,
+            "arrival_s": 1072.6053105880192
+          }
+        ]
+      }
+    ],
+    "assignments": {
+      "1": "truck",
+      "2": "drone",
+      "3": "truck",
+      "4": "truck",
+      "5": "truck",
+      "6": "truck",
+      "7": "truck",
+      "8": "drone",
+      "9": "truck",
+      "10": "drone",
+      "11": "truck",
+      "12": "truck"
+    },
+    "shared_preprocessing_s": 0.041916900023352355
+  }
+}

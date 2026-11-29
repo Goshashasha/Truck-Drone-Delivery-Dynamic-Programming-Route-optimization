@@ -1,6 +1,6 @@
 """Murray–Chu (2015), §3.3 Algorithms 1–5, feasibility-checked adaptation.
 
-See ARTICLE_IMPLEMENTATION.md for source mapping and explicit conventions.
+See docs/paper-method.md for source mapping and explicit conventions.
 This solver never invokes the student's DP and never claims optimality.
 """
 from __future__ import annotations

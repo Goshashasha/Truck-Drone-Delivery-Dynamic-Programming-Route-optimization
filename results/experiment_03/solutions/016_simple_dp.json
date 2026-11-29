@@ -1,0 +1,188 @@
+{
+  "scenario": "simple_dp",
+  "status": "optimal",
+  "completion_s": 1005.7997897423513,
+  "moves": [
+    {
+      "truck": [
+        0,
+        2,
+        3,
+        9,
+        8
+      ],
+      "drone_customer": 7,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        8,
+        4,
+        11,
+        5,
+        12
+      ],
+      "drone_customer": 6,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        12,
+        10
+      ],
+      "drone_customer": 1,
+      "launch_s": 60,
+      "recovery_s": 60
+    },
+    {
+      "truck": [
+        10,
+        0
+      ],
+      "drone_customer": null,
+      "launch_s": 0.0,
+      "recovery_s": 0.0
+    }
+  ],
+  "runtime_s": 0.11267299996688962,
+  "metadata": {
+    "method": "exact student subset DP",
+    "launch_s": 60,
+    "recovery_s": 60,
+    "depot_drone_recovery": false,
+    "endurance_convention": "flight plus waiting, excludes handling",
+    "timeline": [
+      {
+        "truck": [
+          0,
+          2,
+          3,
+          9,
+          8
+        ],
+        "drone_customer": 7,
+        "start_s": 0.0,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 186.96356820289338,
+        "drone_flight_s": 149.76442481242145,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 37.19914339047193,
+        "end_s": 306.9635682028934,
+        "truck_arrivals": [
+          {
+            "node": 2,
+            "arrival_s": 154.0063301299103
+          },
+          {
+            "node": 3,
+            "arrival_s": 165.13902492133204
+          },
+          {
+            "node": 9,
+            "arrival_s": 197.27635870189644
+          },
+          {
+            "node": 8,
+            "arrival_s": 246.96356820289338
+          }
+        ]
+      },
+      {
+        "truck": [
+          8,
+          4,
+          11,
+          5,
+          12
+        ],
+        "drone_customer": 6,
+        "start_s": 306.9635682028934,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 228.3080355725515,
+        "drone_flight_s": 221.56036894647366,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 6.74766662607783,
+        "end_s": 655.2716037754449,
+        "truck_arrivals": [
+          {
+            "node": 4,
+            "arrival_s": 455.2267942436092
+          },
+          {
+            "node": 11,
+            "arrival_s": 515.683979913758
+          },
+          {
+            "node": 5,
+            "arrival_s": 552.0521901467405
+          },
+          {
+            "node": 12,
+            "arrival_s": 595.2716037754449
+          }
+        ]
+      },
+      {
+        "truck": [
+          12,
+          10
+        ],
+        "drone_customer": 1,
+        "start_s": 655.2716037754449,
+        "launch_s": 60,
+        "recovery_s": 60,
+        "truck_travel_s": 166.9832551055689,
+        "drone_flight_s": 123.51708923948789,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 43.46616586608101,
+        "end_s": 942.2548588810138,
+        "truck_arrivals": [
+          {
+            "node": 10,
+            "arrival_s": 882.2548588810138
+          }
+        ]
+      },
+      {
+        "truck": [
+          10,
+          0
+        ],
+        "drone_customer": null,
+        "start_s": 942.2548588810138,
+        "launch_s": 0.0,
+        "recovery_s": 0.0,
+        "truck_travel_s": 63.54493086133762,
+        "drone_flight_s": 0.0,
+        "truck_wait_s": 0.0,
+        "drone_wait_s": 0.0,
+        "end_s": 1005.7997897423514,
+        "truck_arrivals": [
+          {
+            "node": 0,
+            "arrival_s": 1005.7997897423514
+          }
+        ]
+      }
+    ],
+    "assignments": {
+      "1": "drone",
+      "2": "truck",
+      "3": "truck",
+      "4": "truck",
+      "5": "truck",
+      "6": "drone",
+      "7": "drone",
+      "8": "truck",
+      "9": "truck",
+      "10": "truck",
+      "11": "truck",
+      "12": "truck"
+    },
+    "shared_preprocessing_s": 0.037203899992164224
+  }
+}
