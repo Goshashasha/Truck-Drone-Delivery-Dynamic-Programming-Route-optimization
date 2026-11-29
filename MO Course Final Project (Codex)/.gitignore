@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+*.nbc
+*.nbi
+cache/
+results/
+.tmp_pdf_tools/
